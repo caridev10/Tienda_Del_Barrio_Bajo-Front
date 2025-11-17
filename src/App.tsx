@@ -2,11 +2,142 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import Index from "./pages/Index";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { AuthProvider, useAuth } from "@/context/AuthContext";
+import { CartProvider } from "@/context/CartContext";
+import { PrivateRoute } from "@/routes/PrivateRoute";
+
+// Layouts
+import { AdminLayout } from "@/layouts/AdminLayout";
+import { VendedorLayout } from "@/layouts/VendedorLayout";
+import { ClienteLayout } from "@/layouts/ClienteLayout";
+
+// Pages
+import Login from "./pages/Login";
 import NotFound from "./pages/NotFound";
 
+// Admin Pages
+import Dashboard from "./pages/admin/Dashboard";
+import ProductosAdmin from "./pages/admin/ProductosAdmin";
+import UsuariosAdmin from "./pages/admin/UsuariosAdmin";
+import OrdenesAdmin from "./pages/admin/OrdenesAdmin";
+import RolesAdmin from "./pages/admin/RolesAdmin";
+
+// Vendedor Pages
+import ProductosVendedor from "./pages/vendedor/ProductosVendedor";
+import OrdenesVendedor from "./pages/vendedor/OrdenesVendedor";
+
+// Cliente Pages
+import Home from "./pages/cliente/Home";
+import Productos from "./pages/cliente/Productos";
+import Carrito from "./pages/cliente/Carrito";
+import Perfil from "./pages/cliente/Perfil";
+
 const queryClient = new QueryClient();
+
+// Component to handle root redirect based on user role
+const RootRedirect = () => {
+  const { user, isAuthenticated } = useAuth();
+  
+  if (!isAuthenticated) {
+    return <Home />;
+  }
+
+  switch (user?.role) {
+    case 'admin':
+      return <Navigate to="/admin" replace />;
+    case 'vendedor':
+      return <Navigate to="/vendedor/productos" replace />;
+    case 'cliente':
+    default:
+      return <Home />;
+  }
+};
+
+const AppRoutes = () => {
+  return (
+    <Routes>
+      {/* Public Routes */}
+      <Route path="/login" element={<Login />} />
+      
+      {/* Cliente Routes (Public + Protected) */}
+      <Route path="/" element={<ClienteLayout><RootRedirect /></ClienteLayout>} />
+      <Route path="/productos" element={<ClienteLayout><Productos /></ClienteLayout>} />
+      <Route path="/carrito" element={<ClienteLayout><Carrito /></ClienteLayout>} />
+      <Route 
+        path="/perfil" 
+        element={
+          <PrivateRoute allowedRoles={['cliente']}>
+            <ClienteLayout><Perfil /></ClienteLayout>
+          </PrivateRoute>
+        } 
+      />
+
+      {/* Admin Routes */}
+      <Route
+        path="/admin"
+        element={
+          <PrivateRoute allowedRoles={['admin']}>
+            <AdminLayout><Dashboard /></AdminLayout>
+          </PrivateRoute>
+        }
+      />
+      <Route
+        path="/admin/productos"
+        element={
+          <PrivateRoute allowedRoles={['admin']}>
+            <AdminLayout><ProductosAdmin /></AdminLayout>
+          </PrivateRoute>
+        }
+      />
+      <Route
+        path="/admin/usuarios"
+        element={
+          <PrivateRoute allowedRoles={['admin']}>
+            <AdminLayout><UsuariosAdmin /></AdminLayout>
+          </PrivateRoute>
+        }
+      />
+      <Route
+        path="/admin/ordenes"
+        element={
+          <PrivateRoute allowedRoles={['admin']}>
+            <AdminLayout><OrdenesAdmin /></AdminLayout>
+          </PrivateRoute>
+        }
+      />
+      <Route
+        path="/admin/roles"
+        element={
+          <PrivateRoute allowedRoles={['admin']}>
+            <AdminLayout><RolesAdmin /></AdminLayout>
+          </PrivateRoute>
+        }
+      />
+
+      {/* Vendedor Routes */}
+      <Route
+        path="/vendedor/productos"
+        element={
+          <PrivateRoute allowedRoles={['vendedor']}>
+            <VendedorLayout><ProductosVendedor /></VendedorLayout>
+          </PrivateRoute>
+        }
+      />
+      <Route
+        path="/vendedor/ordenes"
+        element={
+          <PrivateRoute allowedRoles={['vendedor']}>
+            <VendedorLayout><OrdenesVendedor /></VendedorLayout>
+          </PrivateRoute>
+        }
+      />
+
+      {/* 404 */}
+      <Route path="*" element={<NotFound />} />
+    </Routes>
+  );
+};
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -14,11 +145,11 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Index />} />
-          {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+        <AuthProvider>
+          <CartProvider>
+            <AppRoutes />
+          </CartProvider>
+        </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
