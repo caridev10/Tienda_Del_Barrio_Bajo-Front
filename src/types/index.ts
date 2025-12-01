@@ -1,12 +1,12 @@
 // Types for the entire application
 
-export type UserRole = 'admin' | 'vendedor' | 'cliente';
+export type UserRole = 'cliente' | 'vendedor' | 'admin';
 
 export interface User {
   id: string;
-  email: string;
   name: string;
-  role: UserRole;
+  email: string;
+  role: UserRole;  
   createdAt: string;
   avatar?: string;
 }
@@ -28,13 +28,15 @@ export interface CartItem {
   quantity: number;
 }
 
+export type OrderStatus = 'pendiente' | 'procesando' | 'enviado' | 'entregado' | 'cancelado';
+
 export interface Order {
   id: string;
   userId: string;
   userName: string;
   items: CartItem[];
   total: number;
-  status: 'pendiente' | 'procesando' | 'enviado' | 'entregado' | 'cancelado';
+  status: OrderStatus;
   createdAt: string;
   updatedAt: string;
 }

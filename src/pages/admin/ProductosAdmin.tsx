@@ -3,10 +3,10 @@ import { mockProducts } from '@/services/mockData';
 import { Product } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Plus, Search, Edit, Trash2 } from 'lucide-react';
+import { Plus, Search, Edit, Trash2, Image as ImageIcon } from 'lucide-react';
 import { toast } from 'sonner';
 
-const emptyForm: Omit<Product, 'id' | 'createdAt'> = {
+const emptyForm = {
   name: '',
   description: '',
   price: 0,
@@ -21,7 +21,10 @@ const ProductosAdmin = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState<typeof emptyForm>(emptyForm);
+
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
 
   const filteredProducts = products.filter(
     (p) =>
@@ -32,26 +35,69 @@ const ProductosAdmin = () => {
   const handleOpenCreate = () => {
     setEditingId(null);
     setForm(emptyForm);
+    setImageFile(null);
+    setImagePreview(null);
     setIsFormOpen(true);
   };
 
   const handleOpenEdit = (product: Product) => {
-    const { id, createdAt, ...rest } = product;
-    setEditingId(id);
-    setForm(rest);
+    setEditingId(product.id);
+    setForm({
+      name: product.name,
+      description: product.description,
+      price: product.price,
+      stock: product.stock,
+      category: product.category,
+      imageUrl: product.imageUrl ?? '',
+      featured: product.featured ?? false,
+    });
+    setImageFile(null);
+    setImagePreview(product.imageUrl || null);
     setIsFormOpen(true);
   };
 
-  const handleChange = (field: keyof typeof form, value: string | number | boolean) => {
+  const handleChange = (
+    field: keyof typeof form,
+    value: string | number | boolean
+  ) => {
     setForm((prev) => ({
       ...prev,
       [field]: value,
     }));
   };
 
-  const handleSave = () => {
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setImageFile(file);
+    const previewUrl = URL.createObjectURL(file);
+    setImagePreview(previewUrl);
+  };
+
+  const persistProduct = async (
+    createdAt: string,
+    base: Omit<Product, 'id' | 'createdAt'>,
+    existingId?: string | null
+  ): Promise<Product> => {
+    if (existingId) {
+      return {
+        id: existingId,
+        createdAt,
+        ...base,
+      };
+    } else {
+      return {
+        id: Date.now().toString(),
+        createdAt: new Date().toISOString(),
+        ...base,
+      };
+    }
+  };
+
+  const handleSave = async () => {
     if (!form.name || !form.description || !form.category) {
-      toast.error('Completa al menos nombre, descripción y categoría');
+      toast.error('Completa nombre, descripción y categoría');
       return;
     }
 
@@ -65,38 +111,61 @@ const ProductosAdmin = () => {
       return;
     }
 
-    if (editingId) {
-      setProducts((prev) =>
-        prev.map((p) =>
-          p.id === editingId
-            ? {
-                ...p,
-                ...form,
-              }
-            : p
-        )
-      );
-      toast.success('Producto actualizado');
-    } else {
-      const newProduct: Product = {
-        id: Date.now().toString(),
-        name: form.name,
-        description: form.description,
-        price: form.price,
-        stock: form.stock,
-        category: form.category,
-        imageUrl: form.imageUrl || '/placeholder.svg',
-        featured: form.featured,
-        createdAt: new Date().toISOString(),
-      };
+    const imageUrlToUse =
+      imagePreview || form.imageUrl || '/placeholder.svg';
 
-      setProducts((prev) => [...prev, newProduct]);
-      toast.success('Producto creado');
+    try {
+      if (editingId) {
+        const existing = products.find((p) => p.id === editingId);
+        if (!existing) {
+          toast.error("Producto no encontrado");
+          return;
+        }
+
+        const base: Omit<Product, 'id' | 'createdAt'> = {
+          name: form.name,
+          description: form.description,
+          price: form.price,
+          stock: form.stock,
+          category: form.category,
+          imageUrl: imageUrlToUse,
+          featured: form.featured,
+        };
+
+        const saved = await persistProduct(
+          existing.createdAt,
+          base,
+          editingId
+        );
+
+        setProducts((prev) =>
+          prev.map((p) => (p.id === editingId ? saved : p))
+        );
+        toast.success('Producto actualizado');
+      } else {
+        const base: Omit<Product, 'id' | 'createdAt'> = {
+          name: form.name,
+          description: form.description,
+          price: form.price,
+          stock: form.stock,
+          category: form.category,
+          imageUrl: imageUrlToUse,
+          featured: form.featured,
+        };
+
+        const saved = await persistProduct("", base, null);
+        setProducts((prev) => [...prev, saved]);
+        toast.success('Producto creado');
+      }
+
+      setIsFormOpen(false);
+      setEditingId(null);
+      setForm(emptyForm);
+      setImageFile(null);
+      setImagePreview(null);
+    } catch {
+      toast.error('Ocurrió un error al guardar el producto');
     }
-
-    setIsFormOpen(false);
-    setEditingId(null);
-    setForm(emptyForm);
   };
 
   const handleDelete = (id: string) => {
@@ -169,7 +238,9 @@ const ProductosAdmin = () => {
               <Input
                 type="number"
                 value={form.price}
-                onChange={(e) => handleChange('price', Number(e.target.value))}
+                onChange={(e) =>
+                  handleChange('price', Number(e.target.value))
+                }
               />
             </div>
             <div className="space-y-2">
@@ -177,23 +248,51 @@ const ProductosAdmin = () => {
               <Input
                 type="number"
                 value={form.stock}
-                onChange={(e) => handleChange('stock', Number(e.target.value))}
+                onChange={(e) =>
+                  handleChange('stock', Number(e.target.value))
+                }
               />
             </div>
             <div className="space-y-2 md:col-span-2">
               <label className="text-sm font-medium">Descripción</label>
               <Input
                 value={form.description}
-                onChange={(e) => handleChange('description', e.target.value)}
+                onChange={(e) =>
+                  handleChange('description', e.target.value)
+                }
               />
             </div>
+
             <div className="space-y-2 md:col-span-2">
-              <label className="text-sm font-medium">URL de imagen</label>
+              <label className="text-sm font-medium flex items-center gap-2">
+                <ImageIcon className="h-4 w-4" />
+                Imagen del producto
+              </label>
+
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageChange}
+                className="block text-sm"
+              />
+
+              <label className="text-xs font-medium mt-2 block">
+                O usar URL de imagen (opcional)
+              </label>
               <Input
-                placeholder="/ruta/de/imagen.png"
+                placeholder="https://ejemplo.com/imagen.png"
                 value={form.imageUrl}
                 onChange={(e) => handleChange('imageUrl', e.target.value)}
               />
+
+              {(imagePreview || form.imageUrl) && (
+                <div className="mt-3">
+                  <img
+                    src={imagePreview || form.imageUrl}
+                    className="w-32 h-32 object-cover rounded border"
+                  />
+                </div>
+              )}
             </div>
           </div>
 
@@ -205,6 +304,8 @@ const ProductosAdmin = () => {
                 setIsFormOpen(false);
                 setEditingId(null);
                 setForm(emptyForm);
+                setImageFile(null);
+                setImagePreview(null);
               }}
             >
               Cancelar
@@ -221,7 +322,7 @@ const ProductosAdmin = () => {
           <table className="min-w-full text-sm">
             <thead className="bg-muted/60">
               <tr>
-                <th className="px-4 py-2 text-left">Nombre</th>
+                <th className="px-4 py-2 text-left">Producto</th>
                 <th className="px-4 py-2 text-left">Categoría</th>
                 <th className="px-4 py-2 text-right">Precio</th>
                 <th className="px-4 py-2 text-right">Stock</th>
@@ -231,7 +332,18 @@ const ProductosAdmin = () => {
             <tbody>
               {filteredProducts.map((product) => (
                 <tr key={product.id} className="border-t">
-                  <td className="px-4 py-2">{product.name}</td>
+                  <td className="px-4 py-2">
+                    <div className="flex items-center gap-3">
+                      {product.imageUrl && (
+                        <img
+                          src={product.imageUrl}
+                          alt={product.name}
+                          className="w-10 h-10 rounded object-cover border"
+                        />
+                      )}
+                      <span>{product.name}</span>
+                    </div>
+                  </td>
                   <td className="px-4 py-2">{product.category}</td>
                   <td className="px-4 py-2 text-right">
                     {formatPrice(product.price)}
@@ -266,7 +378,7 @@ const ProductosAdmin = () => {
                     className="px-4 py-6 text-center text-muted-foreground"
                     colSpan={5}
                   >
-                    No se encontraron productos con ese criterio de búsqueda
+                    No se encontraron productos
                   </td>
                 </tr>
               )}
