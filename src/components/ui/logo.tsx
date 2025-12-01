@@ -1,27 +1,17 @@
-import { FC } from 'react';
+import React from "react";
+import LogoImage from "../images/logonavbarrrr.png"; // ⬅️ Ruta correcta
 
 interface LogoProps {
+  variant?: "full" | "icon";
   className?: string;
-  variant?: 'full' | 'icon';
 }
 
-// Placeholder logo component - replace image source when user uploads logo
-export const Logo: FC<LogoProps> = ({ className = '', variant = 'full' }) => {
+export const Logo = ({ variant = "full", className = "" }: LogoProps) => {
   return (
-    <div className={`flex items-center gap-2 ${className}`}>
-      <div className="h-10 w-10 rounded-full bg-gradient-primary flex items-center justify-center text-white font-bold text-xl">
-        U
-      </div>
-      {variant === 'full' && (
-        <div className="flex flex-col">
-          <span className="font-bold text-lg leading-tight text-primary">
-            Tienda Del
-          </span>
-          <span className="font-bold text-sm leading-tight text-accent">
-            Barrio Bajo
-          </span>
-        </div>
-      )}
-    </div>
+    <img
+      src={LogoImage}
+      alt="Logo"
+      className={`h-14 w-auto ${className}`} // ajusta el tamaño si quieres
+    />
   );
 };

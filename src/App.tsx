@@ -15,6 +15,7 @@ import { ClienteLayout } from "@/layouts/ClienteLayout";
 // Pages
 import Login from "./pages/Login";
 import NotFound from "./pages/NotFound";
+import Register from "./pages/Register";
 
 // Admin Pages
 import Dashboard from "./pages/admin/Dashboard";
@@ -32,10 +33,10 @@ import Home from "./pages/cliente/Home";
 import Productos from "./pages/cliente/Productos";
 import Carrito from "./pages/cliente/Carrito";
 import Perfil from "./pages/cliente/Perfil";
+import CompraExitosa from "./pages/cliente/CompraExitosa";
 
 const queryClient = new QueryClient();
 
-// Component to handle root redirect based on user role
 const RootRedirect = () => {
   const { user, isAuthenticated } = useAuth();
   
@@ -57,10 +58,9 @@ const RootRedirect = () => {
 const AppRoutes = () => {
   return (
     <Routes>
-      {/* Public Routes */}
       <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
       
-      {/* Cliente Routes (Public + Protected) */}
       <Route path="/" element={<ClienteLayout><RootRedirect /></ClienteLayout>} />
       <Route path="/productos" element={<ClienteLayout><Productos /></ClienteLayout>} />
       <Route path="/carrito" element={<ClienteLayout><Carrito /></ClienteLayout>} />
@@ -72,8 +72,21 @@ const AppRoutes = () => {
           </PrivateRoute>
         } 
       />
+      
+      {/* Cliente Routes (Public + Protected) */}
+<Route path="/" element={<ClienteLayout><RootRedirect /></ClienteLayout>} />
+<Route path="/productos" element={<ClienteLayout><Productos /></ClienteLayout>} />
+<Route path="/carrito" element={<ClienteLayout><Carrito /></ClienteLayout>} />
+<Route
+  path="/compra-exitosa"
+  element={
+    <ClienteLayout>
+      <CompraExitosa />
+    </ClienteLayout>
+  }
+/>
 
-      {/* Admin Routes */}
+
       <Route
         path="/admin"
         element={
@@ -115,7 +128,6 @@ const AppRoutes = () => {
         }
       />
 
-      {/* Vendedor Routes */}
       <Route
         path="/vendedor/productos"
         element={
@@ -133,7 +145,6 @@ const AppRoutes = () => {
         }
       />
 
-      {/* 404 */}
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

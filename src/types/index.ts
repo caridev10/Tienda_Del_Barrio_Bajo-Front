@@ -41,10 +41,13 @@ export interface Order {
 
 export interface AuthContextType {
   user: User | null;
+  isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
-  isAuthenticated: boolean;
+  register: (name: string, email: string, password: string) => Promise<void>;
+  updateProfile: (updatedData: { name: string; email: string; avatar?: string }) => void;
 }
+
 
 export interface CartContextType {
   items: CartItem[];

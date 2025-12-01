@@ -9,7 +9,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   useEffect(() => {
-    // Check localStorage for saved user session
     const savedUser = localStorage.getItem('currentUser');
     if (savedUser) {
       setUser(JSON.parse(savedUser));
@@ -18,9 +17,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const login = async (email: string, password: string) => {
-    // Mock login - replace with real API call
     const authenticatedUser = authenticateUser(email, password);
-    
+
     if (authenticatedUser) {
       setUser(authenticatedUser);
       setIsAuthenticated(true);
@@ -30,14 +28,45 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const register = async (name: string, email: string, password: string) => {
+    const newUser: User = {
+      id: Date.now().toString(),
+      name,
+      email,
+      role: 'cliente',
+      createdAt: new Date().toISOString(),
+    };
+
+    setUser(newUser);
+    setIsAuthenticated(true);
+    localStorage.setItem('currentUser', JSON.stringify(newUser));
+  };
+
   const logout = () => {
     setUser(null);
     setIsAuthenticated(false);
     localStorage.removeItem('currentUser');
   };
 
+  const updateProfile = (updatedData: { name: string; email: string; avatar?: string }) => {
+    if (user) {
+      const updatedUser = { ...user, ...updatedData };
+      setUser(updatedUser);
+      localStorage.setItem('currentUser', JSON.stringify(updatedUser)); 
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ user, login, logout, isAuthenticated }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        isAuthenticated,
+        login,
+        logout,
+        register,
+        updateProfile,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

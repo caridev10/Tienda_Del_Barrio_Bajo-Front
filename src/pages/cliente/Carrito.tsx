@@ -17,13 +17,19 @@ const Carrito = () => {
   };
 
   const handleCheckout = () => {
-    if (items.length === 0) {
-      toast.error('El carrito está vacío');
-      return;
-    }
-    toast.success('Procesando compra... (mock)');
-    // TODO: Implement checkout flow
-  };
+  if (items.length === 0) {
+    toast.error('El carrito está vacío');
+    return;
+  }
+
+  // Simula la compra
+  clearCart();
+  toast.success('Compra realizada con éxito');
+
+  // Redirige a la pantalla de confirmación
+  navigate('/compra-exitosa');
+};
+
 
   if (items.length === 0) {
     return (
@@ -47,7 +53,6 @@ const Carrito = () => {
       <h1 className="text-3xl font-bold mb-8">Carrito de Compras</h1>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Cart Items */}
         <div className="lg:col-span-2 space-y-4">
           {items.map((item) => (
             <Card key={item.product.id}>
@@ -117,7 +122,6 @@ const Carrito = () => {
           </Button>
         </div>
 
-        {/* Order Summary */}
         <div>
           <Card>
             <CardContent className="p-6">

@@ -15,6 +15,10 @@ const Login = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
 
+  const handleGoToRegister = () => {
+    navigate('/register');
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -23,7 +27,6 @@ const Login = () => {
       await login(email, password);
       toast.success('¡Bienvenido!');
       
-      // Redirect based on user role - handled in App.tsx routing
       navigate('/');
     } catch (error) {
       toast.error('Credenciales inválidas. Intenta con: password');
@@ -72,6 +75,17 @@ const Login = () => {
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? 'Ingresando...' : 'Ingresar'}
             </Button>
+
+            <div className="mt-2 text-center text-sm">
+              <span className="mr-1">¿No tienes cuenta?</span>
+              <Button
+                type="button"
+                variant="link"
+                onClick={handleGoToRegister}
+              >
+                Regístrate
+              </Button>
+            </div>
 
             <div className="mt-6 p-4 bg-muted rounded-lg">
               <p className="text-xs font-semibold mb-2">Usuarios de prueba:</p>

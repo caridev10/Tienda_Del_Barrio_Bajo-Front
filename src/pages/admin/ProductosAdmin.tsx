@@ -6,9 +6,22 @@ import { Input } from '@/components/ui/input';
 import { Plus, Search, Edit, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
+const emptyForm: Omit<Product, 'id' | 'createdAt'> = {
+  name: '',
+  description: '',
+  price: 0,
+  stock: 0,
+  category: '',
+  imageUrl: '',
+  featured: false,
+};
+
 const ProductosAdmin = () => {
-  const [products] = useState<Product[]>(mockProducts);
+  const [products, setProducts] = useState<Product[]>(mockProducts);
   const [searchTerm, setSearchTerm] = useState('');
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState(emptyForm);
 
   const filteredProducts = products.filter(
     (p) =>
@@ -16,129 +29,247 @@ const ProductosAdmin = () => {
       p.category.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat('es-CL', {
+  const handleOpenCreate = () => {
+    setEditingId(null);
+    setForm(emptyForm);
+    setIsFormOpen(true);
+  };
+
+  const handleOpenEdit = (product: Product) => {
+    const { id, createdAt, ...rest } = product;
+    setEditingId(id);
+    setForm(rest);
+    setIsFormOpen(true);
+  };
+
+  const handleChange = (field: keyof typeof form, value: string | number | boolean) => {
+    setForm((prev) => ({
+      ...prev,
+      [field]: value,
+    }));
+  };
+
+  const handleSave = () => {
+    if (!form.name || !form.description || !form.category) {
+      toast.error('Completa al menos nombre, descripción y categoría');
+      return;
+    }
+
+    if (form.price <= 0) {
+      toast.error('El precio debe ser mayor a 0');
+      return;
+    }
+
+    if (form.stock < 0) {
+      toast.error('El stock no puede ser negativo');
+      return;
+    }
+
+    if (editingId) {
+      setProducts((prev) =>
+        prev.map((p) =>
+          p.id === editingId
+            ? {
+                ...p,
+                ...form,
+              }
+            : p
+        )
+      );
+      toast.success('Producto actualizado');
+    } else {
+      const newProduct: Product = {
+        id: Date.now().toString(),
+        name: form.name,
+        description: form.description,
+        price: form.price,
+        stock: form.stock,
+        category: form.category,
+        imageUrl: form.imageUrl || '/placeholder.svg',
+        featured: form.featured,
+        createdAt: new Date().toISOString(),
+      };
+
+      setProducts((prev) => [...prev, newProduct]);
+      toast.success('Producto creado');
+    }
+
+    setIsFormOpen(false);
+    setEditingId(null);
+    setForm(emptyForm);
+  };
+
+  const handleDelete = (id: string) => {
+    const product = products.find((p) => p.id === id);
+    if (!product) return;
+
+    const confirmDelete = window.confirm(
+      `¿Seguro que quieres eliminar "${product.name}"?`
+    );
+    if (!confirmDelete) return;
+
+    setProducts((prev) => prev.filter((p) => p.id !== id));
+    toast.success('Producto eliminado');
+  };
+
+  const formatPrice = (price: number) =>
+    new Intl.NumberFormat('es-CL', {
       style: 'currency',
       currency: 'CLP',
     }).format(price);
-  };
-
-  const handleEdit = (product: Product) => {
-    toast.info(`Editando: ${product.name}`);
-    // TODO: Open modal/form to edit product
-  };
-
-  const handleDelete = (product: Product) => {
-    toast.success(`${product.name} eliminado (mock)`);
-    // TODO: Implement delete functionality
-  };
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold">Gestión de Productos</h1>
           <p className="text-muted-foreground mt-2">
             Administra el catálogo de productos
           </p>
         </div>
-        <Button onClick={() => toast.info('Agregar producto (mock)')}>
+        <Button onClick={handleOpenCreate}>
           <Plus className="mr-2 h-4 w-4" />
           Agregar Producto
         </Button>
       </div>
 
-      {/* Search */}
-      <div className="relative">
+      <div className="relative max-w-md">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
-          placeholder="Buscar productos..."
-          className="pl-10"
+          placeholder="Buscar por nombre o categoría..."
+          className="pl-9"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
         />
       </div>
 
-      {/* Products Table */}
-      <div className="bg-card rounded-lg shadow overflow-hidden">
+      {isFormOpen && (
+        <div className="border rounded-lg p-4 space-y-4 bg-muted/40">
+          <h2 className="text-lg font-semibold">
+            {editingId ? 'Editar producto' : 'Nuevo producto'}
+          </h2>
+
+          <div className="grid md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Nombre</label>
+              <Input
+                value={form.name}
+                onChange={(e) => handleChange('name', e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Categoría</label>
+              <Input
+                value={form.category}
+                onChange={(e) => handleChange('category', e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Precio</label>
+              <Input
+                type="number"
+                value={form.price}
+                onChange={(e) => handleChange('price', Number(e.target.value))}
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Stock</label>
+              <Input
+                type="number"
+                value={form.stock}
+                onChange={(e) => handleChange('stock', Number(e.target.value))}
+              />
+            </div>
+            <div className="space-y-2 md:col-span-2">
+              <label className="text-sm font-medium">Descripción</label>
+              <Input
+                value={form.description}
+                onChange={(e) => handleChange('description', e.target.value)}
+              />
+            </div>
+            <div className="space-y-2 md:col-span-2">
+              <label className="text-sm font-medium">URL de imagen</label>
+              <Input
+                placeholder="/ruta/de/imagen.png"
+                value={form.imageUrl}
+                onChange={(e) => handleChange('imageUrl', e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="outline"
+              type="button"
+              onClick={() => {
+                setIsFormOpen(false);
+                setEditingId(null);
+                setForm(emptyForm);
+              }}
+            >
+              Cancelar
+            </Button>
+            <Button type="button" onClick={handleSave}>
+              {editingId ? 'Guardar cambios' : 'Crear producto'}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <div className="border rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-muted">
+          <table className="min-w-full text-sm">
+            <thead className="bg-muted/60">
               <tr>
-                <th className="px-6 py-4 text-left text-sm font-semibold">Producto</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold">Categoría</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold">Precio</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold">Stock</th>
-                <th className="px-6 py-4 text-left text-sm font-semibold">Estado</th>
-                <th className="px-6 py-4 text-right text-sm font-semibold">Acciones</th>
+                <th className="px-4 py-2 text-left">Nombre</th>
+                <th className="px-4 py-2 text-left">Categoría</th>
+                <th className="px-4 py-2 text-right">Precio</th>
+                <th className="px-4 py-2 text-right">Stock</th>
+                <th className="px-4 py-2 text-center">Acciones</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody>
               {filteredProducts.map((product) => (
-                <tr key={product.id} className="hover:bg-muted/50 transition-colors">
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={product.imageUrl}
-                        alt={product.name}
-                        className="w-12 h-12 rounded object-cover"
-                      />
-                      <div>
-                        <p className="font-medium">{product.name}</p>
-                        <p className="text-sm text-muted-foreground line-clamp-1">
-                          {product.description}
-                        </p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <span className="inline-block px-2 py-1 bg-primary/10 text-primary rounded text-sm">
-                      {product.category}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 font-semibold">
+                <tr key={product.id} className="border-t">
+                  <td className="px-4 py-2">{product.name}</td>
+                  <td className="px-4 py-2">{product.category}</td>
+                  <td className="px-4 py-2 text-right">
                     {formatPrice(product.price)}
                   </td>
-                  <td className="px-6 py-4">
-                    <span
-                      className={`font-semibold ${
-                        product.stock < 10 ? 'text-destructive' : 'text-foreground'
-                      }`}
-                    >
-                      {product.stock}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4">
-                    <span
-                      className={`inline-block px-2 py-1 rounded text-xs font-semibold ${
-                        product.stock > 0
-                          ? 'bg-green-100 text-green-800'
-                          : 'bg-red-100 text-red-800'
-                      }`}
-                    >
-                      {product.stock > 0 ? 'Disponible' : 'Agotado'}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="flex items-center justify-end gap-2">
+                  <td className="px-4 py-2 text-right">{product.stock}</td>
+                  <td className="px-4 py-2">
+                    <div className="flex justify-center gap-2">
                       <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleEdit(product)}
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleOpenEdit(product)}
                       >
-                        <Edit className="h-4 w-4" />
+                        <Edit className="h-4 w-4 mr-1" />
+                        Editar
                       </Button>
                       <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDelete(product)}
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => handleDelete(product.id)}
                       >
-                        <Trash2 className="h-4 w-4 text-destructive" />
+                        <Trash2 className="h-4 w-4 mr-1" />
+                        Eliminar
                       </Button>
                     </div>
                   </td>
                 </tr>
               ))}
+
+              {filteredProducts.length === 0 && (
+                <tr>
+                  <td
+                    className="px-4 py-6 text-center text-muted-foreground"
+                    colSpan={5}
+                  >
+                    No se encontraron productos con ese criterio de búsqueda
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
