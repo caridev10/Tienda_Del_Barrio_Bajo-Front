@@ -1,16 +1,35 @@
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { mockProducts } from '@/services/mockData';
+import { apiGet } from '@/services/api';
 import { Button } from '@/components/ui/button';
 import { ProductCard } from '@/components/ui/product-card';
 import { useCart } from '@/context/CartContext';
 import { toast } from 'sonner';
 import { ShoppingBag, TrendingUp, Shield } from 'lucide-react';
+import { Product } from '@/types';
 
 const Home = () => {
   const navigate = useNavigate();
   const { addItem } = useCart();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const featuredProducts = mockProducts.filter((p) => p.featured);
+  useEffect(() => {
+    const loadProducts = async () => {
+      try {
+        const data = await apiGet('/api/products');
+        setProducts(Array.isArray(data) ? data : []);
+      } catch (error) {
+        console.error('Error loading products:', error);
+        setProducts([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadProducts();
+  }, []);
+
+  const featuredProducts = products.filter((p) => p.featured);
 
   const handleAddToCart = (product: typeof mockProducts[0]) => {
     addItem(product, 1);
@@ -94,21 +113,35 @@ const Home = () => {
               Descubre nuestra selección de productos más populares y exclusivos
             </p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {featuredProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                onAddToCart={handleAddToCart}
-                onClick={() => navigate(`/productos/${product.id}`)}
-              />
-            ))}
-          </div>
-          <div className="text-center mt-12">
-            <Button size="lg" onClick={() => navigate('/productos')}>
-              Ver Todos los Productos
-            </Button>
-          </div>
+          {loading ? (
+            <div className="text-center py-12">
+              <p className="text-muted-foreground">Cargando productos destacados...</p>
+            </div>
+          ) : featuredProducts.length > 0 ? (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {featuredProducts.map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    onAddToCart={handleAddToCart}
+                  />
+                ))}
+              </div>
+              <div className="text-center mt-12">
+                <Button size="lg" onClick={() => navigate('/productos')}>
+                  Ver Todos los Productos
+                </Button>
+              </div>
+            </>
+          ) : (
+            <div className="text-center py-12">
+              <p className="text-muted-foreground mb-4">No hay productos destacados en este momento</p>
+              <Button size="lg" onClick={() => navigate('/productos')}>
+                Ver Todos los Productos
+              </Button>
+            </div>
+          )}
         </div>
       </section>
 

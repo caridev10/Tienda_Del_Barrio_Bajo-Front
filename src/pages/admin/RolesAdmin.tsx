@@ -1,6 +1,6 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Shield, ShoppingCart, UserCircle } from 'lucide-react';
+import { Shield, UserCircle } from 'lucide-react';
 
 const RolesAdmin = () => {
   const roles = [
@@ -15,17 +15,6 @@ const RolesAdmin = () => {
         'Visualización de métricas y estadísticas',
         'Gestión de órdenes',
         'Configuración del sistema',
-      ],
-    },
-    {
-      name: 'Vendedor',
-      icon: ShoppingCart,
-      color: 'text-secondary',
-      bgColor: 'bg-secondary/10',
-      permissions: [
-        'Visualización de productos',
-        'Visualización de órdenes',
-        'Acceso limitado al inventario',
       ],
     },
     {

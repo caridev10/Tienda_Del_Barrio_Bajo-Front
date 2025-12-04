@@ -1,391 +1,311 @@
-import { useState } from 'react';
-import { mockProducts } from '@/services/mockData';
-import { Product } from '@/types';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Plus, Search, Edit, Trash2, Image as ImageIcon } from 'lucide-react';
-import { toast } from 'sonner';
 
-const emptyForm = {
-  name: '',
-  description: '',
-  price: 0,
-  stock: 0,
-  category: '',
-  imageUrl: '',
+import { useEffect, useState } from "react";
+import { apiGet, apiPost, apiPut, apiDelete } from "@/services/api";
+import { Product } from "@/types";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { toast } from "sonner";
+
+/**
+ * Página de administración de productos.
+ * Permite:
+ *  - Listar productos
+ *  - Crear un producto nuevo
+ *  - Editar un producto existente
+ *  - Eliminar un producto
+ *
+ * Todas las operaciones se reflejan inmediatamente en la lista
+ * y usan los endpoints del backend:
+ *   GET    /api/products
+ *   POST   /api/products
+ *   PUT    /api/products/{id}
+ *   DELETE /api/products/{id}
+ */
+
+type ProductFormState = {
+  name: string;
+  description: string;
+  price: string;
+  stock: string;
+  category: string;
+  imageUrl: string;
+  featured?: boolean;
+};
+
+const emptyForm: ProductFormState = {
+  name: "",
+  description: "",
+  price: "",
+  stock: "",
+  category: "",
+  imageUrl: "",
   featured: false,
 };
 
 const ProductosAdmin = () => {
-  const [products, setProducts] = useState<Product[]>(mockProducts);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [form, setForm] = useState<ProductFormState>(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState<typeof emptyForm>(emptyForm);
+  const [loading, setLoading] = useState(false);
 
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  // Cargar productos al iniciar
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const data = await apiGet("/api/products");
+        setProducts(data);
+      } catch (error) {
+        console.error(error);
+        toast.error("Error al cargar productos");
+      }
+    };
+    load();
+  }, []);
 
-  const filteredProducts = products.filter(
-    (p) =>
-      p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.category.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
-  const handleOpenCreate = () => {
-    setEditingId(null);
-    setForm(emptyForm);
-    setImageFile(null);
-    setImagePreview(null);
-    setIsFormOpen(true);
-  };
-
-  const handleOpenEdit = (product: Product) => {
-    setEditingId(product.id);
-    setForm({
-      name: product.name,
-      description: product.description,
-      price: product.price,
-      stock: product.stock,
-      category: product.category,
-      imageUrl: product.imageUrl ?? '',
-      featured: product.featured ?? false,
-    });
-    setImageFile(null);
-    setImagePreview(product.imageUrl || null);
-    setIsFormOpen(true);
-  };
-
-  const handleChange = (
-    field: keyof typeof form,
-    value: string | number | boolean
-  ) => {
+  // Manejar cambios en los inputs del formulario
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value, type, checked } = e.target;
     setForm((prev) => ({
       ...prev,
-      [field]: value,
+      [name]: type === "checkbox" ? checked : value,
     }));
   };
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  // Enviar formulario (crear o actualizar)
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
 
-    setImageFile(file);
-    const previewUrl = URL.createObjectURL(file);
-    setImagePreview(previewUrl);
-  };
-
-  const persistProduct = async (
-    createdAt: string,
-    base: Omit<Product, 'id' | 'createdAt'>,
-    existingId?: string | null
-  ): Promise<Product> => {
-    if (existingId) {
-      return {
-        id: existingId,
-        createdAt,
-        ...base,
-      };
-    } else {
-      return {
-        id: Date.now().toString(),
-        createdAt: new Date().toISOString(),
-        ...base,
-      };
-    }
-  };
-
-  const handleSave = async () => {
-    if (!form.name || !form.description || !form.category) {
-      toast.error('Completa nombre, descripción y categoría');
+    if (!form.name || !form.price || !form.stock || !form.category) {
+      toast.error("Completa al menos nombre, precio, stock y categoría");
       return;
     }
 
-    if (form.price <= 0) {
-      toast.error('El precio debe ser mayor a 0');
-      return;
-    }
+    const payload = {
+      name: form.name,
+      description: form.description,
+      price: Number(form.price),
+      stock: Number(form.stock),
+      category: form.category,
+      imageUrl: form.imageUrl,
+      featured: form.featured || false,
+    };
 
-    if (form.stock < 0) {
-      toast.error('El stock no puede ser negativo');
-      return;
-    }
-
-    const imageUrlToUse =
-      imagePreview || form.imageUrl || '/placeholder.svg';
-
+    setLoading(true);
     try {
-      if (editingId) {
-        const existing = products.find((p) => p.id === editingId);
-        if (!existing) {
-          toast.error("Producto no encontrado");
-          return;
-        }
-
-        const base: Omit<Product, 'id' | 'createdAt'> = {
-          name: form.name,
-          description: form.description,
-          price: form.price,
-          stock: form.stock,
-          category: form.category,
-          imageUrl: imageUrlToUse,
-          featured: form.featured,
-        };
-
-        const saved = await persistProduct(
-          existing.createdAt,
-          base,
-          editingId
-        );
-
-        setProducts((prev) =>
-          prev.map((p) => (p.id === editingId ? saved : p))
-        );
-        toast.success('Producto actualizado');
+        if (editingId) {
+        // Actualizar
+        const updated: Product = await apiPut(`/api/products/${editingId}`, payload);
+        setProducts((prev) => prev.map((p) => (p.id === editingId ? updated : p)));
+        toast.success("Producto actualizado correctamente");
       } else {
-        const base: Omit<Product, 'id' | 'createdAt'> = {
-          name: form.name,
-          description: form.description,
-          price: form.price,
-          stock: form.stock,
-          category: form.category,
-          imageUrl: imageUrlToUse,
-          featured: form.featured,
-        };
-
-        const saved = await persistProduct("", base, null);
-        setProducts((prev) => [...prev, saved]);
-        toast.success('Producto creado');
+        // Crear nuevo
+        const created: Product = await apiPost("/api/products", payload);
+        setProducts((prev) => [...prev, created]);
+        toast.success("Producto creado correctamente");
       }
-
-      setIsFormOpen(false);
-      setEditingId(null);
       setForm(emptyForm);
-      setImageFile(null);
-      setImagePreview(null);
-    } catch {
-      toast.error('Ocurrió un error al guardar el producto');
+      setEditingId(null);
+    } catch (error) {
+      console.error(error);
+      toast.error("Error al guardar el producto");
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleDelete = (id: string) => {
-    const product = products.find((p) => p.id === id);
-    if (!product) return;
+  // Preparar edición de un producto
+  const startEdit = (product: Product) => {
+    setEditingId(product.id);
+    setForm({
+      name: product.name ?? "",
+      description: product.description ?? "",
+      price: String(product.price ?? ""),
+      stock: String(product.stock ?? ""),
+      category: product.category ?? "",
+      imageUrl: product.imageUrl ?? "",
+      featured: product.featured ?? false,
+    });
+  };
 
-    const confirmDelete = window.confirm(
-      `¿Seguro que quieres eliminar "${product.name}"?`
-    );
+  // Cancelar edición
+  const cancelEdit = () => {
+    setEditingId(null);
+    setForm(emptyForm);
+  };
+
+  // Eliminar producto
+  const handleDelete = async (id: string) => {
+    const confirmDelete = window.confirm("¿Seguro que deseas eliminar este producto?");
     if (!confirmDelete) return;
 
-    setProducts((prev) => prev.filter((p) => p.id !== id));
-    toast.success('Producto eliminado');
+    try {
+      await apiDelete(`/api/products/${id}`);
+      setProducts((prev) => prev.filter((p) => p.id !== id));
+      toast.success("Producto eliminado");
+    } catch (error) {
+      console.error(error);
+      toast.error("Error al eliminar el producto");
+    }
   };
-
-  const formatPrice = (price: number) =>
-    new Intl.NumberFormat('es-CL', {
-      style: 'currency',
-      currency: 'CLP',
-    }).format(price);
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold">Gestión de Productos</h1>
-          <p className="text-muted-foreground mt-2">
-            Administra el catálogo de productos
-          </p>
-        </div>
-        <Button onClick={handleOpenCreate}>
-          <Plus className="mr-2 h-4 w-4" />
-          Agregar Producto
-        </Button>
-      </div>
-
-      <div className="relative max-w-md">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          placeholder="Buscar por nombre o categoría..."
-          className="pl-9"
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-        />
-      </div>
-
-      {isFormOpen && (
-        <div className="border rounded-lg p-4 space-y-4 bg-muted/40">
-          <h2 className="text-lg font-semibold">
-            {editingId ? 'Editar producto' : 'Nuevo producto'}
-          </h2>
-
-          <div className="grid md:grid-cols-2 gap-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>{editingId ? "Editar producto" : "Crear nuevo producto"}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium">Nombre</label>
+              <Label htmlFor="name">Nombre</Label>
               <Input
+                id="name"
+                name="name"
                 value={form.name}
-                onChange={(e) => handleChange('name', e.target.value)}
+                onChange={handleChange}
+                placeholder="Nombre del producto"
+                required
               />
             </div>
+
             <div className="space-y-2">
-              <label className="text-sm font-medium">Categoría</label>
+              <Label htmlFor="price">Precio</Label>
               <Input
-                value={form.category}
-                onChange={(e) => handleChange('category', e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Precio</label>
-              <Input
+                id="price"
+                name="price"
                 type="number"
+                min={0}
                 value={form.price}
-                onChange={(e) =>
-                  handleChange('price', Number(e.target.value))
-                }
+                onChange={handleChange}
+                placeholder="Ej: 19990"
+                required
               />
             </div>
+
             <div className="space-y-2">
-              <label className="text-sm font-medium">Stock</label>
+              <Label htmlFor="stock">Stock</Label>
               <Input
+                id="stock"
+                name="stock"
                 type="number"
+                min={0}
                 value={form.stock}
-                onChange={(e) =>
-                  handleChange('stock', Number(e.target.value))
-                }
+                onChange={handleChange}
+                placeholder="Ej: 10"
+                required
               />
             </div>
-            <div className="space-y-2 md:col-span-2">
-              <label className="text-sm font-medium">Descripción</label>
+
+            <div className="space-y-2">
+              <Label htmlFor="category">Categoría</Label>
               <Input
-                value={form.description}
-                onChange={(e) =>
-                  handleChange('description', e.target.value)
-                }
+                id="category"
+                name="category"
+                value={form.category}
+                onChange={handleChange}
+                placeholder="Ej: Polera, Taza, Accesorio"
+                required
               />
             </div>
 
-            <div className="space-y-2 md:col-span-2">
-              <label className="text-sm font-medium flex items-center gap-2">
-                <ImageIcon className="h-4 w-4" />
-                Imagen del producto
-              </label>
-
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleImageChange}
-                className="block text-sm"
-              />
-
-              <label className="text-xs font-medium mt-2 block">
-                O usar URL de imagen (opcional)
-              </label>
-              <Input
-                placeholder="https://ejemplo.com/imagen.png"
-                value={form.imageUrl}
-                onChange={(e) => handleChange('imageUrl', e.target.value)}
-              />
-
-              {(imagePreview || form.imageUrl) && (
-                <div className="mt-3">
-                  <img
-                    src={imagePreview || form.imageUrl}
-                    className="w-32 h-32 object-cover rounded border"
-                  />
-                </div>
-              )}
-            </div>
+          <div className="space-y-2 md:col-span-2">
+            <Label htmlFor="description">Descripción</Label>
+            <Input
+              id="description"
+              name="description"
+              value={form.description}
+              onChange={handleChange}
+              placeholder="Descripción corta del producto"
+            />
           </div>
 
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="outline"
-              type="button"
-              onClick={() => {
-                setIsFormOpen(false);
-                setEditingId(null);
-                setForm(emptyForm);
-                setImageFile(null);
-                setImagePreview(null);
-              }}
-            >
-              Cancelar
-            </Button>
-            <Button type="button" onClick={handleSave}>
-              {editingId ? 'Guardar cambios' : 'Crear producto'}
-            </Button>
+          <div className="space-y-2 md:col-span-2">
+            <Label htmlFor="imageUrl">URL de imagen</Label>
+            <Input
+              id="imageUrl"
+              name="imageUrl"
+              value={form.imageUrl}
+              onChange={handleChange}
+              placeholder="https://..."
+            />
           </div>
-        </div>
-      )}
 
-      <div className="border rounded-lg overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-sm">
-            <thead className="bg-muted/60">
-              <tr>
-                <th className="px-4 py-2 text-left">Producto</th>
-                <th className="px-4 py-2 text-left">Categoría</th>
-                <th className="px-4 py-2 text-right">Precio</th>
-                <th className="px-4 py-2 text-right">Stock</th>
-                <th className="px-4 py-2 text-center">Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredProducts.map((product) => (
-                <tr key={product.id} className="border-t">
-                  <td className="px-4 py-2">
-                    <div className="flex items-center gap-3">
-                      {product.imageUrl && (
-                        <img
-                          src={product.imageUrl}
-                          alt={product.name}
-                          className="w-10 h-10 rounded object-cover border"
-                        />
-                      )}
-                      <span>{product.name}</span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-2">{product.category}</td>
-                  <td className="px-4 py-2 text-right">
-                    {formatPrice(product.price)}
-                  </td>
-                  <td className="px-4 py-2 text-right">{product.stock}</td>
-                  <td className="px-4 py-2">
-                    <div className="flex justify-center gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleOpenEdit(product)}
-                      >
-                        <Edit className="h-4 w-4 mr-1" />
+          <div className="flex items-center gap-3 md:col-span-2">
+            <input
+              id="featured"
+              name="featured"
+              type="checkbox"
+              checked={form.featured || false}
+              onChange={handleChange}
+              className="h-4 w-4 rounded border-gray-300"
+            />
+            <Label htmlFor="featured" className="font-normal cursor-pointer">
+              Marcar como producto destacado
+            </Label>
+          </div>
+
+          <div className="flex gap-3 md:col-span-2">
+            <Button type="submit" disabled={loading}>
+              {editingId ? "Guardar cambios" : "Crear producto"}
+            </Button>
+            {editingId && (
+              <Button type="button" variant="outline" onClick={cancelEdit}>
+                Cancelar
+              </Button>
+            )}
+          </div>
+        </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Listado de productos</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {products.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No hay productos registrados.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Nombre</TableHead>
+                  <TableHead>Categoría</TableHead>
+                  <TableHead>Precio</TableHead>
+                  <TableHead>Stock</TableHead>
+                  <TableHead>Acciones</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {products.map((product) => (
+                  <TableRow key={product.id}>
+                    <TableCell>{product.name}</TableCell>
+                    <TableCell>{product.category}</TableCell>
+                    <TableCell>
+                      {new Intl.NumberFormat("es-CL", {
+                        style: "currency",
+                        currency: "CLP",
+                      }).format(product.price)}
+                    </TableCell>
+                    <TableCell>{product.stock}</TableCell>
+                    <TableCell className="flex gap-2">
+                      <Button size="sm" variant="outline" onClick={() => startEdit(product)}>
                         Editar
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        onClick={() => handleDelete(product.id)}
-                      >
-                        <Trash2 className="h-4 w-4 mr-1" />
+                      <Button size="sm" variant="destructive" onClick={() => handleDelete(product.id)}>
                         Eliminar
                       </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-
-              {filteredProducts.length === 0 && (
-                <tr>
-                  <td
-                    className="px-4 py-6 text-center text-muted-foreground"
-                    colSpan={5}
-                  >
-                    No se encontraron productos
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 };

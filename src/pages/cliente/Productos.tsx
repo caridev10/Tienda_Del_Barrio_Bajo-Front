@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { mockProducts } from '@/services/mockData';
+import { apiGet } from '@/services/api';
 import { Product } from '@/types';
 import { ProductCard } from '@/components/ui/product-card';
 import { useCart } from '@/context/CartContext';
@@ -12,9 +12,27 @@ import { toast } from 'sonner';
 const Productos = () => {
   const navigate = useNavigate();
   const { addItem } = useCart();
-  const [products] = useState<Product[]>(mockProducts);
+  const [products, setProducts] = useState<Product[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const loadProducts = async () => {
+      try {
+        const data = await apiGet('/api/products');
+        // Ensure data is array
+        setProducts(Array.isArray(data) ? data : []);
+      } catch (error) {
+        console.error('Error loading products:', error);
+        toast.error('Error al cargar productos');
+        setProducts([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadProducts();
+  }, []);
 
   const categories = ['all', ...new Set(products.map((p) => p.category))];
 
@@ -72,14 +90,17 @@ const Productos = () => {
       </div>
 
       {/* Products Grid */}
-      {filteredProducts.length > 0 ? (
+      {loading ? (
+        <div className="text-center py-16">
+          <p className="text-muted-foreground text-lg">Cargando productos...</p>
+        </div>
+      ) : filteredProducts.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {filteredProducts.map((product) => (
             <ProductCard
               key={product.id}
               product={product}
               onAddToCart={handleAddToCart}
-              onClick={() => navigate(`/productos/${product.id}`)}
             />
           ))}
         </div>

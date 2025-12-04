@@ -1,5 +1,3 @@
-// Types for the entire application
-
 export type UserRole = 'cliente' | 'vendedor' | 'admin';
 
 export interface User {
@@ -49,7 +47,6 @@ export interface AuthContextType {
   register: (name: string, email: string, password: string) => Promise<void>;
   updateProfile: (updatedData: { name: string; email: string; avatar?: string }) => void;
 }
-
 
 export interface CartContextType {
   items: CartItem[];

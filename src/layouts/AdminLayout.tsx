@@ -19,8 +19,6 @@ interface AdminLayoutProps {
 const menuItems = [
   { title: 'Dashboard', icon: LayoutDashboard, path: '/admin' },
   { title: 'Productos', icon: Package, path: '/admin/productos' },
-  { title: 'Usuarios', icon: Users, path: '/admin/usuarios' },
-  { title: 'Órdenes', icon: ShoppingBag, path: '/admin/ordenes' },
   { title: 'Roles', icon: Settings, path: '/admin/roles' },
 ];
 

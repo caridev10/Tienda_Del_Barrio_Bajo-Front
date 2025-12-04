@@ -3,7 +3,6 @@ import { Package, Users, ShoppingBag, DollarSign } from 'lucide-react';
 import { mockProducts, mockOrders, mockUsers } from '@/services/mockData';
 
 const Dashboard = () => {
-  // Calculate stats from mock data
   const totalProducts = mockProducts.length;
   const totalUsers = mockUsers.length;
   const totalOrders = mockOrders.length;

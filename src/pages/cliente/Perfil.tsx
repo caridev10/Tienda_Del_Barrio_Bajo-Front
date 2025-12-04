@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -13,16 +13,29 @@ const Perfil = () => {
   const [email, setEmail] = useState(user?.email || '');
   const [avatar, setAvatar] = useState(user?.avatar || '');
 
-  const handleSaveProfile = () => {
+  // Sincronizar los estados locales cuando el usuario cambia
+  useEffect(() => {
+    if (user) {
+      setName(user.name || '');
+      setEmail(user.email || '');
+      setAvatar(user.avatar || '');
+    }
+  }, [user]);
+
+  const handleSaveProfile = async () => {
     if (!name || !email) {
       toast.error('Completa todos los campos');
       return;
     }
 
-    updateProfile({ name, email, avatar });
-
-    toast.success('Perfil actualizado');
-    setIsEditing(false); 
+    try {
+      await updateProfile({ name, email, avatar });
+      toast.success('Perfil actualizado');
+      setIsEditing(false);
+    } catch (error) {
+      console.error(error);
+      toast.error('Error al actualizar perfil');
+    }
   };
 
   return (
@@ -38,8 +51,12 @@ const Perfil = () => {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex items-center gap-3">
-                <div className="h-16 w-16 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-2xl font-bold">
-                  {user?.name.charAt(0)}
+                <div className="h-16 w-16 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-2xl font-bold overflow-hidden">
+                  {user?.avatar ? (
+                    <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
+                  ) : (
+                    user?.name.charAt(0)
+                  )}
                 </div>
                 <div>
                   <p className="font-semibold text-lg">{user?.name}</p>

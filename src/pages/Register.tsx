@@ -31,7 +31,7 @@ const Register = () => {
     try {
       await registerUser(name, email, password);
       toast.success('Cuenta creada correctamente 🎉');
-      navigate('/'); 
+      navigate('/');  // Redirige al login
     } catch (error) {
       console.error(error);
       toast.error('No se pudo crear la cuenta. Inténtalo nuevamente.');
@@ -41,7 +41,7 @@ const Register = () => {
   };
 
   const handleGoToLogin = () => {
-    navigate('/login');
+    navigate('/login'); // Navega al login si el usuario ya tiene cuenta
   };
 
   return (

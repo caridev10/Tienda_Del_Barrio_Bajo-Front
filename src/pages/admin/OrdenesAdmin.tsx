@@ -3,8 +3,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardContent, CardTitle } from '@/components/ui/card';
 import { ShoppingBag, Edit } from 'lucide-react';
 import { toast } from 'sonner';
-import { Order, OrderStatus } from '@/types'; // Asegúrate de importar Order y OrderStatus
-import { mockOrders } from '@/services/mockData'; // Suponiendo que mockOrders contiene los datos de las órdenes
+import { Order, OrderStatus } from '@/types'; 
+import { mockOrders } from '@/services/mockData'; 
 
 const formatPrice = (price: number) =>
   new Intl.NumberFormat('es-CL', {
@@ -13,24 +13,21 @@ const formatPrice = (price: number) =>
   }).format(price);
 
 const OrdenesAdmin = () => {
-  const [orders, setOrders] = useState<Order[]>(mockOrders); // Estado para gestionar las órdenes
-  const [editingOrderId, setEditingOrderId] = useState<string | null>(null); // ID de la orden en edición
-  const [orderStatus, setOrderStatus] = useState<OrderStatus>('pendiente'); // Estado para manejar el cambio de estado de la orden
+  const [orders, setOrders] = useState<Order[]>(mockOrders); 
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(null); 
+  const [orderStatus, setOrderStatus] = useState<OrderStatus>('pendiente'); 
 
-  // Abre el formulario de edición para la orden seleccionada
   const handleOpenEdit = (order: Order) => {
     setEditingOrderId(order.id);
-    setOrderStatus(order.status); // Establece el estado de la orden para que coincida con el valor actual
+    setOrderStatus(order.status);
   };
 
-  // Guarda el estado actualizado de la orden
   const handleSaveStatus = (orderId: string) => {
     if (!orderStatus) {
       toast.error('Selecciona un estado para la orden');
       return;
     }
 
-    // Actualiza la orden con el nuevo estado
     setOrders((prev) =>
       prev.map((order) =>
         order.id === orderId ? { ...order, status: orderStatus } : order
@@ -38,7 +35,7 @@ const OrdenesAdmin = () => {
     );
 
     toast.success('Estado de la orden actualizado');
-    setEditingOrderId(null); // Cierra el formulario de edición
+    setEditingOrderId(null); 
   };
 
   return (
@@ -70,7 +67,7 @@ const OrdenesAdmin = () => {
                       {editingOrderId === order.id ? (
                         <select
                           value={orderStatus}
-                          onChange={(e) => setOrderStatus(e.target.value as OrderStatus)} // Asegúrate de que el valor sea uno de los posibles valores de OrderStatus
+                          onChange={(e) => setOrderStatus(e.target.value as OrderStatus)} 
                         >
                           <option value="pendiente">Pendiente</option>
                           <option value="procesando">Procesando</option>

@@ -200,7 +200,7 @@ export const ClienteLayout: FC<ClienteLayoutProps> = ({ children }) => {
             </div>
           </div>
           <div className="mt-8 pt-8 border-t border-primary-foreground/20 text-center text-sm opacity-80">
-            © 2024 Tienda Del Barrio Bajo. Todos los derechos reservados.
+            © 2025 Tienda Del Barrio Bajo. Todos los derechos reservados.
           </div>
         </div>
       </footer>
